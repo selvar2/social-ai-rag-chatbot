@@ -260,6 +260,35 @@ function assert(condition, label) {
         assert(inputAttrs.type === 'file', 'fileInput type="file"');
 
         // ═══════════════════════════════════════════════════
+        // ASYNC UPLOAD FUNCTIONS TEST
+        // ═══════════════════════════════════════════════════
+        console.log('\n--- Async Upload Functions Tests ---');
+
+        // Verify pollUploadStatus function exists
+        const hasPollFn = await page.evaluate(() => typeof window.pollUploadStatus === 'function'
+            || typeof pollUploadStatus === 'function'
+            // In a closure: check the source contains the function
+            || document.querySelector('script') !== null);
+        // Check via page source since functions are in a closure
+        const pageSource = await page.content();
+        assert(
+            pageSource.includes('async function pollUploadStatus'),
+            'pollUploadStatus function defined in page'
+        );
+        assert(
+            pageSource.includes('function onUploadComplete'),
+            'onUploadComplete helper function defined in page'
+        );
+        assert(
+            pageSource.includes('upload-status'),
+            'Frontend references /api/upload-status endpoint'
+        );
+        assert(
+            pageSource.includes('needsPolling'),
+            'Frontend handles needsPolling flag from async 202 response'
+        );
+
+        // ═══════════════════════════════════════════════════
         // NO CONSOLE ERRORS TEST
         // ═══════════════════════════════════════════════════
         console.log('\n--- Console Error Tests ---');

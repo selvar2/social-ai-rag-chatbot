@@ -1415,11 +1415,54 @@
                 });
 
                 const data = await response.json();
+
+                // Async mode: server returned 202, needs polling
+                if (response.status === 202 && data.async) {
+                    return { ...data, needsPolling: true };
+                }
+
                 return data;
             } catch (error) {
                 console.error('Upload error:', error);
                 return { success: false, message: error.message };
             }
+        }
+
+        async function pollUploadStatus(fileId) {
+            const maxAttempts = 60; // 3 min max (3s intervals)
+            let attempts = 0;
+
+            while (attempts < maxAttempts) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/upload-status/${fileId}`);
+                    const status = await response.json();
+
+                    // Update progress bar
+                    if (status.progress) {
+                        progressFill.style.width = `${status.progress}%`;
+                    }
+
+                    if (status.status === 'completed') {
+                        return { success: true, ...status };
+                    } else if (status.status === 'error') {
+                        return { success: false, error: status.error || 'Indexing failed' };
+                    }
+
+                    // Update progress text
+                    if (status.status === 'indexing') {
+                        progressText.textContent = `Indexing ${status.filename}...`;
+                    } else if (status.status === 'uploading') {
+                        progressText.textContent = `Uploading ${status.filename}...`;
+                    }
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                attempts++;
+            }
+
+            return { success: false, error: 'Upload timeout — please refresh to check status' };
         }
 
         async function sendChatMessage(message) {
@@ -1524,36 +1567,28 @@
             const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
             uploadProgress.classList.add('active');
             uploadDropzone.classList.add('uploading');
-            progressFill.style.width = '30%';
+            progressFill.style.width = '10%';
             progressText.textContent = `Uploading ${file.name} (${sizeMB} MB)...`;
 
             try {
-                progressFill.style.width = '60%';
-                progressText.textContent = `Indexing ${file.name}...`;
-
                 const result = await uploadPDF(file);
 
-                if (result.success) {
-                    progressFill.style.width = '100%';
-                    progressText.textContent = 'Complete!';
+                // ── Async path: poll for indexing completion ──
+                if (result.needsPolling) {
+                    progressFill.style.width = '30%';
+                    progressText.textContent = `Indexing ${file.name}...`;
 
-                    userUploadedFiles.push({
-                        id: result.file_id,
-                        name: result.filename,
-                        displayName: result.filename.replace('.pdf', '')
-                    });
+                    const finalStatus = await pollUploadStatus(result.file_id);
 
-                    renderUploadedFiles();
-                    showToast(`Uploaded: ${result.filename}`, 'success');
-
-                    setTimeout(() => {
-                        uploadProgress.classList.remove('active');
-                        progressFill.style.width = '0%';
-                        // Collapse back to compact view
-                        if (uploadPanelExpanded) {
-                            toggleUploadPanel();
-                        }
-                    }, 1200);
+                    if (finalStatus.success) {
+                        onUploadComplete(result.file_id, result.filename);
+                    } else {
+                        throw new Error(finalStatus.error || 'Indexing failed');
+                    }
+                }
+                // ── Sync path (legacy) ──
+                else if (result.success) {
+                    onUploadComplete(result.file_id, result.filename);
                 } else {
                     throw new Error(result.message);
                 }
@@ -1564,6 +1599,29 @@
             }
 
             uploadDropzone.classList.remove('uploading');
+        }
+
+        function onUploadComplete(fileId, filename) {
+            progressFill.style.width = '100%';
+            progressText.textContent = 'Complete!';
+
+            userUploadedFiles.push({
+                id: fileId,
+                name: filename,
+                displayName: filename.replace('.pdf', '')
+            });
+
+            renderUploadedFiles();
+            showToast(`Uploaded: ${filename}`, 'success');
+
+            setTimeout(() => {
+                uploadProgress.classList.remove('active');
+                progressFill.style.width = '0%';
+                // Collapse back to compact view
+                if (uploadPanelExpanded) {
+                    toggleUploadPanel();
+                }
+            }, 1200);
         }
 
         function removeUploadedFile(fileId) {
