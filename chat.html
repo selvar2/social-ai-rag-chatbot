@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG SocialAI | Neural Chat Interface</title>
+
+    <!-- Distinctive Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <!-- PDF.js for client-side PDF preview -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        /* ═══════════════════════════════════════════════════════════════
+           CSS VARIABLES - Neo-Brutalist Medical Terminal Theme
+           ═══════════════════════════════════════════════════════════════ */
+        :root {
+            /* Core Palette - Deep charcoal with warm amber accents */
+            --bg-primary: #0d0d0f;
+            --bg-secondary: #151518;
+            --bg-tertiary: #1a1a1f;
+            --bg-elevated: #222228;
+
+            /* Accent - Warm amber/gold for that "active data" feel */
+            --accent-primary: #e8a849;
+            --accent-secondary: #f4c56d;
+            --accent-glow: rgba(232, 168, 73, 0.15);
+            --accent-subtle: rgba(232, 168, 73, 0.08);
+
+            /* Text Hierarchy */
+            --text-primary: #f0f0f2;
+            --text-secondary: #8a8a94;
+            --text-muted: #5a5a64;
+
+            /* AI Response - Cool blue-gray */
+            --ai-bg: #1e2128;
+            --ai-border: #2a2d36;
+            --ai-accent: #6b9fc8;
+
+            /* User Message - Warm tones */
+            --user-bg: linear-gradient(135deg, #2a251e 0%, #1f1c18 100%);
+            --user-border: #3d352a;
+
+            /* Status Colors */
+            --success: #4ade80;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --info: #3b82f6;
+
+            /* Utility */
+            --border-subtle: #2a2a30;
+            --scan-line: rgba(255, 255, 255, 0.02);
+
+            /* Typography */
+            --font-display: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            /* Spacing */
+            --space-xs: 0.25rem;
+            --space-sm: 0.5rem;
+            --space-md: 1rem;
+            --space-lg: 1.5rem;
+            --space-xl: 2rem;
+            --space-2xl: 3rem;
+
+            /* Radii - Asymmetric for visual interest */
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 16px;
+            --radius-asymmetric: 4px 16px 16px 16px;
+            --radius-asymmetric-alt: 16px 4px 16px 16px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           RESET & BASE
+           ═══════════════════════════════════════════════════════════════ */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            font-family: var(--font-display);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           BACKGROUND EFFECTS - Scan lines & Grid
+           ═══════════════════════════════════════════════════════════════ */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                /* Scan lines */
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 2px,
+                    var(--scan-line) 2px,
+                    var(--scan-line) 4px
+                ),
+                /* Subtle grid */
+                linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px),
+                linear-gradient(var(--border-subtle) 1px, transparent 1px);
+            background-size: 100% 4px, 60px 60px, 60px 60px;
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0.3;
+        }
+
+        /* Corner decorations */
+        body::after {
+            content: '';
+            position: fixed;
+            top: var(--space-lg);
+            left: var(--space-lg);
+            width: 40px;
+            height: 40px;
+            border-left: 2px solid var(--accent-primary);
+            border-top: 2px solid var(--accent-primary);
+            opacity: 0.6;
+            z-index: 100;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MAIN LAYOUT
+           ═══════════════════════════════════════════════════════════════ */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: var(--space-lg);
+            position: relative;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           HEADER - Terminal-style
+           ═══════════════════════════════════════════════════════════════ */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: var(--space-md);
+            padding: var(--space-md) 0;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: var(--space-lg);
+            animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: var(--accent-primary);
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        .logo-icon::after {
+            content: '';
+            width: 12px;
+            height: 12px;
+            background: var(--bg-primary);
+            clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+        }
+
+        .logo-text {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 500;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
+
+        .logo-text span {
+            color: var(--accent-primary);
+        }
+
+        .header-actions {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: var(--space-md);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: blink 2s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           UPLOAD PANEL - Compact & Collapsible
+           ═══════════════════════════════════════════════════════════════ */
+        .upload-panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: var(--space-sm) var(--space-md);
+            margin-bottom: var(--space-sm);
+            animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+            transition: padding 0.3s ease;
+        }
+
+        .upload-panel.expanded {
+            padding: var(--space-md);
+        }
+
+        .upload-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0;
+            cursor: pointer;
+            user-select: none;
+            min-height: 32px;
+        }
+
+        .upload-panel.expanded .upload-header {
+            margin-bottom: var(--space-sm);
+        }
+
+        .upload-header-left {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+        }
+
+        .upload-title {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+        }
+
+        .upload-title::before {
+            content: '◆';
+            color: var(--accent-primary);
+        }
+
+        .upload-collapse-btn {
+            background: none;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 2px 6px;
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .upload-collapse-btn:hover {
+            color: var(--accent-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .upload-collapse-btn:focus-visible {
+            outline: 2px solid var(--accent-primary);
+            outline-offset: 2px;
+        }
+
+        .upload-collapse-chevron {
+            display: inline-block;
+            transition: transform 0.3s ease;
+            font-size: 0.7rem;
+            line-height: 1;
+        }
+
+        .upload-panel.expanded .upload-collapse-chevron {
+            transform: rotate(180deg);
+        }
+
+        .upload-file-count {
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            background: var(--bg-tertiary);
+            padding: 1px 6px;
+            border-radius: 8px;
+            margin-left: var(--space-sm);
+        }
+
+        .upload-header-right {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+        }
+
+        .upload-toggle {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: var(--text-muted);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 36px;
+            height: 20px;
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: var(--accent-primary);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(16px);
+        }
+
+        /* Collapsible body */
+        .upload-body {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                        opacity 0.25s ease,
+                        visibility 0s linear 0.35s;
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .upload-panel.expanded .upload-body {
+            max-height: 300px;
+            opacity: 1;
+            visibility: visible;
+            transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                        opacity 0.25s ease,
+                        visibility 0s linear 0s;
+        }
+
+        /* Compact inline dropzone (visible when collapsed, with files) */
+        .upload-inline {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+            margin-top: var(--space-sm);
+            flex-wrap: wrap;
+        }
+
+        .upload-panel.expanded .upload-inline {
+            display: none;
+        }
+
+        .upload-inline-btn {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            background: var(--accent-subtle);
+            border: 1px dashed var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--accent-primary);
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .upload-inline-btn:hover {
+            border-color: var(--accent-primary);
+            background: rgba(232, 168, 73, 0.15);
+        }
+
+        .upload-inline-btn:focus-visible {
+            outline: 2px solid var(--accent-primary);
+            outline-offset: 2px;
+        }
+
+        .upload-inline-btn svg {
+            width: 12px;
+            height: 12px;
+            fill: var(--accent-primary);
+        }
+
+        .upload-dropzone {
+            border: 2px dashed var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: var(--space-md);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .upload-dropzone:hover,
+        .upload-dropzone.drag-over {
+            border-color: var(--accent-primary);
+            background: var(--accent-subtle);
+        }
+
+        .upload-dropzone.uploading {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        .upload-icon {
+            width: 36px;
+            height: 36px;
+            margin: 0 auto var(--space-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--accent-subtle);
+            border-radius: var(--radius-sm);
+        }
+
+        .upload-icon svg {
+            width: 18px;
+            height: 18px;
+            fill: var(--accent-primary);
+        }
+
+        .upload-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-xs);
+        }
+
+        .upload-hint {
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            color: var(--text-muted);
+        }
+
+        .upload-input {
+            display: none;
+        }
+
+        /* Progress bar */
+        .upload-progress {
+            display: none;
+            margin-top: var(--space-sm);
+        }
+
+        .upload-progress.active {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 3px;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-primary);
+            width: 0%;
+            transition: width 0.3s ease;
+            animation: progressPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes progressPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .progress-text {
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            margin-top: var(--space-xs);
+            text-align: center;
+        }
+
+        /* Uploaded files list */
+        .uploaded-files {
+            margin-top: var(--space-sm);
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-xs);
+        }
+
+        /* Inline file tags (collapsed view) */
+        .upload-inline .uploaded-files-inline {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-xs);
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-tag {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px var(--space-sm);
+            background: var(--ai-bg);
+            border: 1px solid var(--ai-border);
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: var(--ai-accent);
+            animation: fadeIn 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .file-tag.default {
+            color: var(--text-muted);
+            border-color: var(--border-subtle);
+        }
+
+        .file-tag .file-icon {
+            width: 12px;
+            height: 12px;
+        }
+
+        .file-tag .remove-file {
+            width: 12px;
+            height: 12px;
+            cursor: pointer;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+
+        .file-tag .remove-file:hover {
+            opacity: 1;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           CHAT CONTAINER
+           ═══════════════════════════════════════════════════════════════ */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: var(--space-md) 0;
+            scroll-behavior: smooth;
+
+            /* Custom scrollbar */
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-subtle) transparent;
+        }
+
+        .chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb {
+            background: var(--border-subtle);
+            border-radius: 3px;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MESSAGE STYLES - Crystalline data fragments
+           ═══════════════════════════════════════════════════════════════ */
+        .message {
+            display: flex;
+            gap: var(--space-md);
+            margin-bottom: var(--space-lg);
+            animation: messageIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            animation-fill-mode: both;
+        }
+
+        @keyframes messageIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .message.ai .avatar {
+            background: var(--ai-bg);
+            border: 1px solid var(--ai-border);
+            border-radius: var(--radius-asymmetric);
+            color: var(--ai-accent);
+        }
+
+        .message.user .avatar {
+            background: var(--user-bg);
+            border: 1px solid var(--user-border);
+            border-radius: var(--radius-asymmetric-alt);
+            color: var(--accent-primary);
+        }
+
+        .message-content {
+            max-width: 70%;
+            position: relative;
+        }
+
+        .message-bubble {
+            padding: var(--space-md) var(--space-lg);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            position: relative;
+        }
+
+        .message.ai .message-bubble {
+            background: var(--ai-bg);
+            border: 1px solid var(--ai-border);
+            border-radius: var(--radius-asymmetric);
+            color: var(--text-primary);
+        }
+
+        /* Decorative corner accent for AI messages */
+        .message.ai .message-bubble::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            width: 20px;
+            height: 20px;
+            border-left: 2px solid var(--ai-accent);
+            border-top: 2px solid var(--ai-accent);
+            border-radius: 4px 0 0 0;
+            opacity: 0.5;
+        }
+
+        .message.user .message-bubble {
+            background: var(--user-bg);
+            border: 1px solid var(--user-border);
+            border-radius: var(--radius-asymmetric-alt);
+            color: var(--text-primary);
+        }
+
+        /* Accent line for user messages */
+        .message.user .message-bubble::after {
+            content: '';
+            position: absolute;
+            top: 8px;
+            right: -1px;
+            bottom: 8px;
+            width: 3px;
+            background: var(--accent-primary);
+            border-radius: 2px;
+            opacity: 0.6;
+        }
+
+        .message-meta {
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+            margin-top: var(--space-xs);
+            padding: 0 var(--space-sm);
+            flex-wrap: wrap;
+        }
+
+        .message-time {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .message-source {
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            color: var(--ai-accent);
+            background: rgba(107, 159, 200, 0.1);
+            padding: 2px 6px;
+            border-radius: var(--radius-sm);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           TYPING INDICATOR
+           ═══════════════════════════════════════════════════════════════ */
+        .typing-indicator {
+            display: none;
+            gap: 4px;
+            padding: var(--space-md) var(--space-lg);
+            background: var(--ai-bg);
+            border: 1px solid var(--ai-border);
+            border-radius: var(--radius-asymmetric);
+            width: fit-content;
+            margin-bottom: var(--space-lg);
+        }
+
+        .typing-indicator.active {
+            display: flex;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--ai-accent);
+            border-radius: 50%;
+            animation: typingBounce 1.4s ease-in-out infinite;
+        }
+
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingBounce {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-8px); opacity: 1; }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           INPUT AREA - Command Console Style
+           ═══════════════════════════════════════════════════════════════ */
+        .input-area {
+            padding-top: var(--space-lg);
+            border-top: 1px solid var(--border-subtle);
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .input-label {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: var(--space-sm);
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+        }
+
+        .input-label::before {
+            content: '>';
+            color: var(--accent-primary);
+            font-weight: 700;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: var(--space-md);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: var(--space-sm);
+            transition: all 0.3s ease;
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--accent-primary);
+            box-shadow:
+                0 0 0 3px var(--accent-glow),
+                0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .message-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-family: var(--font-display);
+            font-size: 1rem;
+            color: var(--text-primary);
+            padding: var(--space-sm) var(--space-md);
+            resize: none;
+            min-height: 48px;
+            max-height: 150px;
+        }
+
+        .message-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .send-button {
+            width: 48px;
+            height: 48px;
+            background: var(--accent-primary);
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .send-button::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.2) 50%, transparent 60%);
+            transform: translateX(-100%);
+            transition: transform 0.5s ease;
+        }
+
+        .send-button:hover {
+            background: var(--accent-secondary);
+            transform: scale(1.05);
+        }
+
+        .send-button:hover::before {
+            transform: translateX(100%);
+        }
+
+        .send-button:active {
+            transform: scale(0.95);
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .send-button svg {
+            width: 20px;
+            height: 20px;
+            fill: var(--bg-primary);
+            transform: rotate(-45deg);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           EMPTY STATE
+           ═══════════════════════════════════════════════════════════════ */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            animation: fadeIn 0.8s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .empty-icon {
+            width: 80px;
+            height: 80px;
+            margin-bottom: var(--space-xl);
+            position: relative;
+        }
+
+        .empty-icon::before,
+        .empty-icon::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border: 2px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+        }
+
+        .empty-icon::before {
+            animation: rotate 20s linear infinite;
+        }
+
+        .empty-icon::after {
+            transform: rotate(45deg);
+            animation: rotate 15s linear infinite reverse;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .empty-icon-inner {
+            position: absolute;
+            inset: 15px;
+            background: var(--accent-subtle);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .empty-icon-inner::after {
+            content: '◆';
+            color: var(--accent-primary);
+            font-size: 1.5rem;
+        }
+
+        .empty-title {
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-sm);
+            letter-spacing: 0.05em;
+        }
+
+        .empty-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            max-width: 300px;
+            line-height: 1.5;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           TOAST NOTIFICATIONS
+           ═══════════════════════════════════════════════════════════════ */
+        .toast-container {
+            position: fixed;
+            top: var(--space-lg);
+            right: var(--space-lg);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-sm);
+        }
+
+        .toast {
+            padding: var(--space-md) var(--space-lg);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--text-primary);
+            animation: toastIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
+        }
+
+        .toast.success { border-left: 3px solid var(--success); }
+        .toast.error { border-left: 3px solid var(--error); }
+        .toast.warning { border-left: 3px solid var(--warning); }
+        .toast.info { border-left: 3px solid var(--info); }
+
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateX(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           RESPONSIVE DESIGN
+           ═══════════════════════════════════════════════════════════════ */
+        @media (max-width: 768px) {
+            .app-container {
+                padding: var(--space-md);
+            }
+
+            .message-content {
+                max-width: 85%;
+            }
+
+            .header {
+                flex-wrap: wrap;
+            }
+
+            .header-actions {
+                width: 100%;
+                margin-top: var(--space-sm);
+                justify-content: flex-start;
+            }
+
+            .upload-panel {
+                padding: var(--space-xs) var(--space-sm);
+            }
+
+            .upload-panel.expanded {
+                padding: var(--space-sm);
+            }
+
+            .upload-header {
+                flex-wrap: wrap;
+                gap: var(--space-xs);
+            }
+
+            .upload-header-right {
+                width: 100%;
+                justify-content: flex-end;
+            }
+
+            .upload-dropzone {
+                padding: var(--space-sm);
+            }
+
+            .upload-inline {
+                flex-wrap: wrap;
+            }
+
+            .uploaded-files-inline {
+                width: 100%;
+            }
+
+            .upload-toggle span {
+                display: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .avatar {
+                width: 32px;
+                height: 32px;
+                font-size: 0.65rem;
+            }
+
+            .message-bubble {
+                padding: var(--space-sm) var(--space-md);
+                font-size: 0.9rem;
+            }
+
+            .logo-text {
+                font-size: 0.65rem;
+            }
+
+            .upload-file-count {
+                display: none;
+            }
+
+            .upload-header-left {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .upload-title {
+                font-size: 0.6rem;
+            }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           UTILITY CLASSES
+           ═══════════════════════════════════════════════════════════════ */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Code blocks in messages */
+        .message-bubble code {
+            font-family: var(--font-mono);
+            font-size: 0.85em;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: var(--radius-sm);
+            color: var(--accent-secondary);
+        }
+
+        .message-bubble pre {
+            background: rgba(0, 0, 0, 0.3);
+            padding: var(--space-md);
+            border-radius: var(--radius-sm);
+            overflow-x: auto;
+            margin: var(--space-sm) 0;
+        }
+
+        .message-bubble pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* Lists in messages */
+        .message-bubble ul, .message-bubble ol {
+            margin: var(--space-sm) 0;
+            padding-left: var(--space-lg);
+        }
+
+        .message-bubble li {
+            margin: var(--space-xs) 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Toast Container -->
+        <div class="toast-container" id="toastContainer"></div>
+
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon"></div>
+                <div class="logo-text">RAG<span>.</span>SocialAI</div>
+            </div>
+            <div class="header-actions">
+                <div class="status-indicator">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Connecting...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Upload Panel - Compact & Collapsible -->
+        <div class="upload-panel" id="uploadPanel" role="region" aria-label="Document upload panel">
+            <div class="upload-header" id="uploadHeaderToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="uploadBody">
+                <div class="upload-header-left">
+                    <div class="upload-title">Document Knowledge Base</div>
+                    <span class="upload-file-count" id="uploadFileCount" aria-live="polite">0 files</span>
+                    <button class="upload-collapse-btn" aria-label="Toggle upload panel" tabindex="-1">
+                        <span class="upload-collapse-chevron" aria-hidden="true">&#9660;</span>
+                    </button>
+                </div>
+                <div class="upload-header-right">
+                    <div class="upload-toggle" onclick="event.stopPropagation()">
+                        <span>Include default docs</span>
+                        <div class="toggle-switch active" id="defaultDocsToggle" role="switch" aria-checked="true" tabindex="0" title="Toggle default drug labels"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inline compact view (visible when collapsed) -->
+            <div class="upload-inline" id="uploadInline">
+                <button class="upload-inline-btn" id="uploadInlineBtn" aria-label="Upload PDF file">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/><path d="M12 11v6m-3-3h6" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                    + Add PDF
+                </button>
+                <div class="uploaded-files-inline" id="uploadedFilesInline">
+                    <!-- Inline file tags rendered here -->
+                </div>
+            </div>
+
+            <!-- Expandable body -->
+            <div class="upload-body" id="uploadBody" aria-hidden="true">
+                <div class="upload-dropzone" id="uploadDropzone" role="button" tabindex="0" aria-label="Drop PDF files here or click to upload">
+                    <div class="upload-icon">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/>
+                            <path d="M12 11v6m-3-3h6" stroke="currentColor" stroke-width="2" fill="none"/>
+                        </svg>
+                    </div>
+                    <div class="upload-text">Drop PDF files here or click to upload</div>
+                    <div class="upload-hint">Supports any PDF: medical data, AWS docs, technical manuals, etc.</div>
+                    <input type="file" class="upload-input" id="fileInput" accept=".pdf" multiple>
+                </div>
+
+                <div class="upload-progress" id="uploadProgress">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <div class="progress-text" id="progressText">Uploading and indexing...</div>
+                </div>
+
+                <div class="uploaded-files" id="uploadedFiles">
+                    <!-- File tags rendered here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Container -->
+        <div class="chat-container" id="chatContainer">
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">
+                    <div class="empty-icon-inner"></div>
+                </div>
+                <div class="empty-title">Initialize Conversation</div>
+                <div class="empty-subtitle">
+                    Upload PDFs or use default documents. Ask questions about any content - drug labels, AWS documentation, technical manuals, and more.
+                </div>
+            </div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div class="typing-indicator" id="typingIndicator">
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="input-area">
+            <div class="input-label">Enter Query</div>
+            <div class="input-wrapper">
+                <textarea
+                    class="message-input"
+                    id="messageInput"
+                    placeholder="Ask about your uploaded documents or default drug labels..."
+                    rows="1"
+                ></textarea>
+                <button class="send-button" id="sendButton" aria-label="Send message">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════════
+        // CHAT APPLICATION WITH PDF UPLOAD SUPPORT
+        // ═══════════════════════════════════════════════════════════════
+
+        // API Configuration
+        const API_BASE_URL = 'http://localhost:5000/api';
+
+        // DOM Elements
+        const chatContainer = document.getElementById('chatContainer');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const emptyState = document.getElementById('emptyState');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+        const uploadDropzone = document.getElementById('uploadDropzone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const uploadedFiles = document.getElementById('uploadedFiles');
+        const defaultDocsToggle = document.getElementById('defaultDocsToggle');
+        const toastContainer = document.getElementById('toastContainer');
+        const uploadPanel = document.getElementById('uploadPanel');
+        const uploadHeaderToggle = document.getElementById('uploadHeaderToggle');
+        const uploadBody = document.getElementById('uploadBody');
+        const uploadFileCount = document.getElementById('uploadFileCount');
+        const uploadInlineBtn = document.getElementById('uploadInlineBtn');
+        const uploadedFilesInline = document.getElementById('uploadedFilesInline');
+
+        // State
+        let messageCount = 0;
+        let apiConnected = false;
+        let sessionId = localStorage.getItem('rag_session_id') || generateSessionId();
+        let includeDefaultDocs = true;
+        let userUploadedFiles = [];
+        let uploadPanelExpanded = false;
+
+        // Default drug labels
+        const defaultDrugs = [
+            { name: 'metformin', type: 'diabetes' },
+            { name: 'atorvastatin', type: 'cardiovascular' },
+            { name: 'lisinopril', type: 'cardiovascular' }
+        ];
+
+        // ═══════════════════════════════════════════════════════════════
+        // UTILITY FUNCTIONS
+        // ═══════════════════════════════════════════════════════════════
+
+        function generateSessionId() {
+            const id = 'sess_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('rag_session_id', id);
+            return id;
+        }
+
+        function getTimeString() {
+            const now = new Date();
+            return now.toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            });
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'toastIn 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // API FUNCTIONS
+        // ═══════════════════════════════════════════════════════════════
+
+        async function checkApiHealth() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    apiConnected = true;
+                    statusText.textContent = 'Neural Link Active';
+                    statusDot.style.background = '#4ade80';
+                    console.log('API connected:', data);
+                    return true;
+                }
+            } catch (error) {
+                console.warn('API not available:', error.message);
+            }
+
+            apiConnected = false;
+            statusText.textContent = 'Offline Mode';
+            statusDot.style.background = '#f59e0b';
+            return false;
+        }
+
+        async function uploadPDF(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('session_id', sessionId);
+            formData.append('category', 'user-upload');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Upload error:', error);
+                return { success: false, message: error.message };
+            }
+        }
+
+        async function sendChatMessage(message) {
+            if (!apiConnected) {
+                return getOfflineResponse(message);
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        session_id: sessionId,
+                        include_default: includeDefaultDocs
+                    })
+                });
+
+                if (response.ok) {
+                    return await response.json();
+                }
+            } catch (error) {
+                console.error('Chat error:', error);
+                apiConnected = false;
+                statusText.textContent = 'Connection Lost';
+                statusDot.style.background = '#ef4444';
+            }
+
+            return getOfflineResponse(message);
+        }
+
+        function getOfflineResponse(query) {
+            const lowerQuery = query.toLowerCase();
+            const responses = {
+                'metformin': {
+                    text: 'Metformin is a biguanide medication for type 2 diabetes. **Contraindications** include severe renal impairment (eGFR <30), metabolic acidosis, and lactic acidosis history. Common side effects: diarrhea, nausea, GI discomfort.\n\n*Note: Offline mode - connect API for full functionality.*',
+                    sources: ['metformin.pdf']
+                },
+                'atorvastatin': {
+                    text: 'Atorvastatin is a statin for lowering cholesterol. **Warnings**: May cause myopathy and rhabdomyolysis. Monitor liver function. Contraindicated in pregnancy and active liver disease.\n\n*Note: Offline mode - connect API for full functionality.*',
+                    sources: ['atorvastatin.pdf']
+                },
+                'lisinopril': {
+                    text: 'Lisinopril is an ACE inhibitor for hypertension and heart failure. **Warnings**: May cause angioedema - discontinue if occurs. Monitor for hypotension. Common side effects: cough, dizziness, headache.\n\n*Note: Offline mode - connect API for full functionality.*',
+                    sources: ['lisinopril.pdf']
+                }
+            };
+
+            for (const [key, response] of Object.entries(responses)) {
+                if (lowerQuery.includes(key)) {
+                    return response;
+                }
+            }
+
+            return {
+                text: 'I can help with information from your documents. **Offline mode active** - start the API server with `python chat_api.py` for full functionality including PDF uploads.',
+                sources: []
+            };
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // FILE UPLOAD HANDLING
+        // ═══════════════════════════════════════════════════════════════
+
+        function handleFileSelect(files) {
+            const pdfFiles = Array.from(files).filter(file =>
+                file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+            );
+
+            if (pdfFiles.length === 0) {
+                showToast('Please select PDF files only', 'error');
+                return;
+            }
+
+            pdfFiles.forEach(file => processUpload(file));
+        }
+
+        async function processUpload(file) {
+            if (!apiConnected) {
+                showToast('API not connected. Start server to upload files.', 'warning');
+                return;
+            }
+
+            // Expand panel to show progress
+            if (!uploadPanelExpanded) {
+                toggleUploadPanel();
+            }
+
+            // Show progress
+            uploadProgress.classList.add('active');
+            uploadDropzone.classList.add('uploading');
+            progressFill.style.width = '30%';
+            progressText.textContent = `Uploading ${file.name}...`;
+
+            try {
+                // Simulate progress
+                progressFill.style.width = '60%';
+                progressText.textContent = `Indexing ${file.name}...`;
+
+                const result = await uploadPDF(file);
+
+                if (result.success) {
+                    progressFill.style.width = '100%';
+                    progressText.textContent = 'Complete!';
+
+                    userUploadedFiles.push({
+                        id: result.file_id,
+                        name: result.filename,
+                        displayName: result.filename.replace('.pdf', '')
+                    });
+
+                    renderUploadedFiles();
+                    showToast(`Uploaded: ${result.filename}`, 'success');
+
+                    setTimeout(() => {
+                        uploadProgress.classList.remove('active');
+                        progressFill.style.width = '0%';
+                        // Collapse back to compact view
+                        if (uploadPanelExpanded) {
+                            toggleUploadPanel();
+                        }
+                    }, 1200);
+                } else {
+                    throw new Error(result.message);
+                }
+            } catch (error) {
+                showToast(`Upload failed: ${error.message}`, 'error');
+                uploadProgress.classList.remove('active');
+                progressFill.style.width = '0%';
+            }
+
+            uploadDropzone.classList.remove('uploading');
+        }
+
+        function removeUploadedFile(fileId) {
+            userUploadedFiles = userUploadedFiles.filter(f => f.id !== fileId);
+            renderUploadedFiles();
+
+            // Try to delete from server
+            fetch(`${API_BASE_URL}/uploads/${sessionId}/${fileId}`, {
+                method: 'DELETE'
+            }).catch(console.error);
+        }
+
+        function createFileTagHTML(name, isDefault, fileId) {
+            const iconSvg = '<svg class="file-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>';
+            if (isDefault) {
+                return `${iconSvg} ${name}.pdf`;
+            }
+            return `${iconSvg} ${name} <svg class="remove-file" viewBox="0 0 24 24" fill="currentColor" onclick="removeUploadedFile('${fileId}')"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`;
+        }
+
+        function renderUploadedFiles() {
+            uploadedFiles.innerHTML = '';
+            uploadedFilesInline.innerHTML = '';
+
+            // Show default docs if toggle is active
+            if (includeDefaultDocs) {
+                defaultDrugs.forEach(drug => {
+                    const tag = document.createElement('div');
+                    tag.className = 'file-tag default';
+                    tag.innerHTML = createFileTagHTML(drug.name, true);
+                    uploadedFiles.appendChild(tag);
+
+                    // Also render in inline view
+                    const inlineTag = tag.cloneNode(true);
+                    uploadedFilesInline.appendChild(inlineTag);
+                });
+            }
+
+            // Show user uploaded files
+            userUploadedFiles.forEach(file => {
+                const tag = document.createElement('div');
+                tag.className = 'file-tag';
+                tag.innerHTML = createFileTagHTML(file.name, false, file.id);
+                uploadedFiles.appendChild(tag);
+
+                // Also render in inline view
+                const inlineTag = tag.cloneNode(true);
+                uploadedFilesInline.appendChild(inlineTag);
+            });
+
+            // Update file count badge
+            updateFileCount();
+        }
+
+        function updateFileCount() {
+            const defaultCount = includeDefaultDocs ? defaultDrugs.length : 0;
+            const total = defaultCount + userUploadedFiles.length;
+            uploadFileCount.textContent = total === 1 ? '1 file' : `${total} files`;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // UPLOAD PANEL EXPAND/COLLAPSE
+        // ═══════════════════════════════════════════════════════════════
+
+        function toggleUploadPanel() {
+            uploadPanelExpanded = !uploadPanelExpanded;
+            uploadPanel.classList.toggle('expanded', uploadPanelExpanded);
+            uploadHeaderToggle.setAttribute('aria-expanded', String(uploadPanelExpanded));
+            uploadBody.setAttribute('aria-hidden', String(!uploadPanelExpanded));
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // MESSAGE HANDLING
+        // ═══════════════════════════════════════════════════════════════
+
+        function createMessage(text, isUser = false, sources = []) {
+            const message = document.createElement('div');
+            message.className = `message ${isUser ? 'user' : 'ai'}`;
+            message.style.animationDelay = `${messageCount * 0.1}s`;
+            messageCount++;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = isUser ? 'U' : 'AI';
+
+            const content = document.createElement('div');
+            content.className = 'message-content';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'message-bubble';
+
+            // Process markdown
+            const processedText = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/`(.*?)`/g, '<code>$1</code>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br>');
+            bubble.innerHTML = `<p>${processedText}</p>`;
+
+            const meta = document.createElement('div');
+            meta.className = 'message-meta';
+
+            const time = document.createElement('span');
+            time.className = 'message-time';
+            time.textContent = getTimeString();
+            meta.appendChild(time);
+
+            // Add source tags
+            if (!isUser && sources.length > 0) {
+                sources.forEach(source => {
+                    const sourceTag = document.createElement('span');
+                    sourceTag.className = 'message-source';
+                    sourceTag.textContent = typeof source === 'string' ? source : source.name;
+                    meta.appendChild(sourceTag);
+                });
+            }
+
+            content.appendChild(bubble);
+            content.appendChild(meta);
+            message.appendChild(avatar);
+            message.appendChild(content);
+
+            return message;
+        }
+
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            // Hide empty state
+            emptyState.classList.add('hidden');
+
+            // Disable input
+            messageInput.disabled = true;
+            sendButton.disabled = true;
+
+            // Add user message
+            const userMessage = createMessage(text, true);
+            chatContainer.appendChild(userMessage);
+
+            // Clear input
+            messageInput.value = '';
+            autoResizeTextarea();
+
+            // Scroll to bottom
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            // Show typing indicator
+            typingIndicator.classList.add('active');
+
+            try {
+                const response = await sendChatMessage(text);
+
+                typingIndicator.classList.remove('active');
+
+                const aiMessage = createMessage(response.response || response.text, false, response.sources || []);
+                chatContainer.appendChild(aiMessage);
+
+            } catch (error) {
+                typingIndicator.classList.remove('active');
+
+                const errorMessage = createMessage(
+                    'Sorry, an error occurred. Please try again.',
+                    false, []
+                );
+                chatContainer.appendChild(errorMessage);
+            }
+
+            // Re-enable input
+            messageInput.disabled = false;
+            sendButton.disabled = false;
+            messageInput.focus();
+
+            // Scroll to bottom
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function autoResizeTextarea() {
+            messageInput.style.height = 'auto';
+            messageInput.style.height = Math.min(messageInput.scrollHeight, 150) + 'px';
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // EVENT LISTENERS
+        // ═══════════════════════════════════════════════════════════════
+
+        // Send message
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+        messageInput.addEventListener('input', autoResizeTextarea);
+
+        // Upload panel expand/collapse
+        uploadHeaderToggle.addEventListener('click', toggleUploadPanel);
+        uploadHeaderToggle.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleUploadPanel();
+            }
+        });
+
+        // Inline upload button (collapsed view)
+        uploadInlineBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.click();
+        });
+
+        // File upload - click on dropzone (expanded view)
+        uploadDropzone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFileSelect(e.target.files);
+            fileInput.value = ''; // Reset for same file selection
+        });
+
+        // File upload - drag and drop
+        uploadDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.add('drag-over');
+        });
+
+        uploadDropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.remove('drag-over');
+        });
+
+        uploadDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.remove('drag-over');
+            handleFileSelect(e.dataTransfer.files);
+        });
+
+        // Also allow drop on the whole upload panel
+        uploadPanel.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!uploadPanelExpanded) {
+                toggleUploadPanel();
+            }
+        });
+
+        // Default docs toggle
+        defaultDocsToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            includeDefaultDocs = !includeDefaultDocs;
+            defaultDocsToggle.classList.toggle('active', includeDefaultDocs);
+            defaultDocsToggle.setAttribute('aria-checked', String(includeDefaultDocs));
+            renderUploadedFiles();
+        });
+
+        // ═══════════════════════════════════════════════════════════════
+        // INITIALIZATION
+        // ═══════════════════════════════════════════════════════════════
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            messageInput.focus();
+
+            // Check API health
+            await checkApiHealth();
+
+            // Render initial files
+            renderUploadedFiles();
+
+            // Periodic health check
+            setInterval(checkApiHealth, 30000);
+
+            // Load existing uploads from session
+            if (apiConnected) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/uploads/${sessionId}`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        userUploadedFiles = (data.files || []).map(f => ({
+                            id: f.file_id,
+                            name: f.filename,
+                            displayName: f.display_name
+                        }));
+                        renderUploadedFiles();
+                    }
+                } catch (e) {
+                    console.log('No existing uploads found');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

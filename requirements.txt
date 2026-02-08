@@ -1,0 +1,12 @@
+# Google GenAI File Search - Requirements
+
+# Core dependencies
+google-genai>=1.0.0
+python-dotenv>=1.0.0
+
+# For creating sample PDFs
+reportlab>=4.0.0
+
+# For chat API backend
+flask>=3.0.0
+flask-cors>=4.0.0
