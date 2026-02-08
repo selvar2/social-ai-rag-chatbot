@@ -1,7 +1,16 @@
-"""Chat, drugs, session, and initialise routes."""
+"""Chat, drugs, session, and initialise routes.
+
+# SECURITY TODO: Add rate limiting (e.g. flask-limiter) to /api/chat
+# to prevent abuse. Recommended: 30 requests/minute per IP.
+# SECURITY TODO: Add authentication to /api/initialize endpoint
+# to prevent unauthorized store re-initialization.
+"""
 
 import uuid
+import logging
 from flask import Blueprint, request, jsonify
+
+logger = logging.getLogger(__name__)
 
 from app.config import DRUG_METADATA
 from app.services.genai_client import (
@@ -23,6 +32,9 @@ def chat():
                             "sources": [], "error": True}), 400
 
         message = data["message"]
+        if not isinstance(message, str) or len(message) > 10000:
+            return jsonify({"response": "Error: Message too long or invalid",
+                            "sources": [], "error": True}), 400
         session_id = data.get("session_id")
         include_default = data.get("include_default", True)
         metadata_filter = data.get("filter")
@@ -42,7 +54,8 @@ def chat():
         return jsonify(result)
 
     except Exception as e:
-        return jsonify({"response": f"Server error: {e}",
+        logger.error("Chat error: %s", e, exc_info=True)
+        return jsonify({"response": "An internal error occurred. Please try again.",
                         "sources": [], "error": True}), 500
 
 

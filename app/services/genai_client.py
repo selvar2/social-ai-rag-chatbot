@@ -105,6 +105,6 @@ def query_stores(query: str, store_names: List[str],
         return {"response": response.text, "sources": sources, "error": False}
 
     except Exception as e:
-        logger.error("Error querying: %s", e)
-        return {"response": f"Error processing your question: {e}",
+        logger.error("Error querying: %s", e, exc_info=True)
+        return {"response": "Error processing your question. Please try again.",
                 "sources": [], "error": True}

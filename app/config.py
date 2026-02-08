@@ -5,6 +5,7 @@ All constants, paths, and environment-driven settings live here.
 """
 
 import os
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -74,6 +75,12 @@ MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50 MB
 # Async indexing
 # ---------------------------------------------------------------------------
 USE_ASYNC_INDEXING = os.getenv("USE_ASYNC_INDEXING", "true").lower() == "true"
+
+# ---------------------------------------------------------------------------
+# Security
+# ---------------------------------------------------------------------------
+SECRET_KEY = os.getenv("SECRET_KEY", secrets.token_hex(32))
+DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
 # ---------------------------------------------------------------------------
 # Server

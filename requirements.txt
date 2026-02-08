@@ -10,3 +10,8 @@ reportlab>=4.0.0
 # For chat API backend
 flask>=3.0.0
 flask-cors>=4.0.0
+
+# Pinned transitive dependencies (security patches)
+urllib3>=2.6.3
+protobuf>=6.33.5
+python-multipart>=0.0.22

@@ -17,7 +17,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 from app import create_app
-from app.config import PORT, USE_ASYNC_INDEXING, UPLOAD_FOLDER
+from app.config import PORT, USE_ASYNC_INDEXING, UPLOAD_FOLDER, DEBUG
 
 app = create_app()
 
@@ -60,4 +60,4 @@ if __name__ == "__main__":
     print("\nPress Ctrl+C to stop the server")
     print("-" * 60 + "\n")
 
-    app.run(host="0.0.0.0", port=PORT, debug=False)
+    app.run(host="0.0.0.0", port=PORT, debug=DEBUG)

@@ -1,4 +1,8 @@
-"""Upload, upload-status, list-uploads, and delete-upload routes."""
+"""Upload, upload-status, list-uploads, and delete-upload routes.
+
+# SECURITY TODO: Add rate limiting (e.g. flask-limiter) to /api/upload
+# to prevent abuse. Recommended: 10 uploads/minute per IP.
+"""
 
 import uuid
 import logging
@@ -8,7 +12,7 @@ from flask import Blueprint, request, jsonify
 from werkzeug.utils import secure_filename
 
 from app.config import UPLOAD_FOLDER, USE_ASYNC_INDEXING
-from app.utils.helpers import allowed_file
+from app.utils.helpers import allowed_file, validate_pdf_content
 from app.services.genai_client import (
     uploaded_files, upload_jobs, upload_lock, user_stores,
 )
@@ -41,13 +45,26 @@ def upload_pdf():
             return jsonify({"success": False,
                             "message": "Only PDF files are allowed"}), 400
 
+        # Validate PDF magic bytes (content-level check, not just extension)
+        if not validate_pdf_content(file.stream):
+            return jsonify({"success": False,
+                            "message": "File content is not a valid PDF"}), 400
+
         file_id = str(uuid.uuid4())[:8]
         original_filename = secure_filename(file.filename)
+        if not original_filename:
+            return jsonify({"success": False,
+                            "message": "Invalid filename"}), 400
         safe_filename = f"{file_id}_{original_filename}"
         file_path = UPLOAD_FOLDER / safe_filename
 
+        # Ensure the resolved path stays within UPLOAD_FOLDER (path traversal defense)
+        if not file_path.resolve().parent == UPLOAD_FOLDER.resolve():
+            return jsonify({"success": False,
+                            "message": "Invalid file path"}), 400
+
         file.save(str(file_path))
-        logger.info("Saved file: %s, file_id=%s", file_path, file_id)
+        logger.info("Saved file: file_id=%s", file_id)
 
         uploaded_files[file_id] = {
             "filename": original_filename,
@@ -111,9 +128,9 @@ def upload_pdf():
                             "message": result["message"]}), 500
 
     except Exception as e:
-        logger.error("Upload error: %s", e)
+        logger.error("Upload error: %s", e, exc_info=True)
         return jsonify({"success": False,
-                        "message": f"Upload failed: {e}"}), 500
+                        "message": "Upload failed due to an internal error"}), 500
 
 
 # ── GET /api/upload-status/<file_id> ───────────────────────────────────────
@@ -195,6 +212,6 @@ def delete_upload(session_id: str, file_id: str):
         return jsonify({"success": True, "message": "File deleted successfully"})
 
     except Exception as e:
-        logger.error("Error deleting file_id=%s: %s", file_id, e)
+        logger.error("Error deleting file_id=%s: %s", file_id, e, exc_info=True)
         return jsonify({"success": False,
-                        "message": f"Error deleting file: {e}"}), 500
+                        "message": "Error deleting file"}), 500
