@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test-upload-ui.js"
+    "test": "node tests/test_upload_ui.js"
   },
   "keywords": [],
   "author": "",

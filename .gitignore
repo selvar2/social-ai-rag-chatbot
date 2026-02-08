@@ -1,5 +1,14 @@
 __pycache__/
+*.pyc
 .env
 node_modules/
 uploads/
+.pytest_cache/
+.venv/
+
+# Sample PDFs (regenerated via scripts/create_sample_pdfs.py)
+data/*.pdf
 *.pdf
+
+# E2E test artefacts
+_test_sample.pdf

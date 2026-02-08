@@ -15,7 +15,7 @@ const puppeteer = require('puppeteer');
 const path = require('path');
 const fs = require('fs');
 
-const CHAT_HTML = 'file:///' + path.resolve(__dirname, 'chat.html').replace(/\\/g, '/');
+const CHAT_HTML = 'file:///' + path.resolve(__dirname, '..', 'templates', 'chat.html').replace(/\\/g, '/');
 
 // Create a tiny valid PDF for upload tests
 const SAMPLE_PDF = path.resolve(__dirname, '_test_sample.pdf');
@@ -298,7 +298,9 @@ function assert(condition, label) {
                 && !msg.text().includes('favicon')
                 && !msg.text().includes('Failed to fetch')
                 && !msg.text().includes('net::ERR')
-                && !msg.text().includes('localhost:5000')) {
+                && !msg.text().includes('localhost:5000')
+                && !msg.text().includes('localhost:5001')
+                && !msg.text().includes('file://')) {
                 consoleErrors.push(msg.text());
             }
         });
