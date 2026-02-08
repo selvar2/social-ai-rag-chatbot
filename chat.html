@@ -511,7 +511,15 @@
         }
 
         .upload-input {
-            display: none;
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
         }
 
         /* Progress bar */
@@ -1197,6 +1205,8 @@
 
         <!-- Upload Panel - Compact & Collapsible -->
         <div class="upload-panel" id="uploadPanel" role="region" aria-label="Document upload panel">
+            <!-- Hidden file input - outside collapsible body so it's always accessible -->
+            <input type="file" class="upload-input" id="fileInput" accept=".pdf" multiple>
             <div class="upload-header" id="uploadHeaderToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="uploadBody">
                 <div class="upload-header-left">
                     <div class="upload-title">Document Knowledge Base</div>
@@ -1235,7 +1245,6 @@
                     </div>
                     <div class="upload-text">Drop PDF files here or click to upload</div>
                     <div class="upload-hint">Supports any PDF: medical data, AWS docs, technical manuals, etc.</div>
-                    <input type="file" class="upload-input" id="fileInput" accept=".pdf" multiple>
                 </div>
 
                 <div class="upload-progress" id="uploadProgress">
@@ -1476,16 +1485,28 @@
         // ═══════════════════════════════════════════════════════════════
 
         function handleFileSelect(files) {
-            const pdfFiles = Array.from(files).filter(file =>
+            const allFiles = Array.from(files);
+            if (allFiles.length === 0) return;
+
+            const pdfFiles = allFiles.filter(file =>
                 file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
             );
 
-            if (pdfFiles.length === 0) {
-                showToast('Please select PDF files only', 'error');
-                return;
+            const rejected = allFiles.length - pdfFiles.length;
+            if (rejected > 0) {
+                showToast(`${rejected} file(s) skipped - only PDF files are accepted`, 'error');
             }
 
-            pdfFiles.forEach(file => processUpload(file));
+            if (pdfFiles.length === 0) return;
+
+            const MAX_SIZE = 50 * 1024 * 1024; // 50MB
+            pdfFiles.forEach(file => {
+                if (file.size > MAX_SIZE) {
+                    showToast(`${file.name} exceeds 50MB limit`, 'error');
+                    return;
+                }
+                processUpload(file);
+            });
         }
 
         async function processUpload(file) {
@@ -1499,14 +1520,14 @@
                 toggleUploadPanel();
             }
 
-            // Show progress
+            // Show progress with file size
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
             uploadProgress.classList.add('active');
             uploadDropzone.classList.add('uploading');
             progressFill.style.width = '30%';
-            progressText.textContent = `Uploading ${file.name}...`;
+            progressText.textContent = `Uploading ${file.name} (${sizeMB} MB)...`;
 
             try {
-                // Simulate progress
                 progressFill.style.width = '60%';
                 progressText.textContent = `Indexing ${file.name}...`;
 
@@ -1756,7 +1777,8 @@
         });
 
         // File upload - click on dropzone (expanded view)
-        uploadDropzone.addEventListener('click', () => {
+        uploadDropzone.addEventListener('click', (e) => {
+            e.stopPropagation();
             fileInput.click();
         });
 
@@ -1782,11 +1804,24 @@
             handleFileSelect(e.dataTransfer.files);
         });
 
-        // Also allow drop on the whole upload panel
+        // Also allow drag-and-drop on the whole upload panel (even when collapsed)
         uploadPanel.addEventListener('dragover', (e) => {
             e.preventDefault();
             if (!uploadPanelExpanded) {
                 toggleUploadPanel();
+            }
+        });
+
+        uploadPanel.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+        });
+
+        uploadPanel.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadDropzone.classList.remove('drag-over');
+            if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+                handleFileSelect(e.dataTransfer.files);
             }
         });
 
